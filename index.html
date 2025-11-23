@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>記帳士 - 個人記帳管理系統</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0c0c0c 0%, #1a1a2e 25%, #16213e 50%, #0f3460 75%, #0c0c0c 100%);
+            --text-color: white;
+            --card-bg: rgba(255, 255, 255, 0.1);
+            --input-bg: #f5f5dc;
+            --input-text: #333;
+            --table-bg: #f5f5dc;
+            --chart-bg: #f5f5dc;
+        }
+
+        [data-theme="light"] {
+            --bg-gradient: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 50%, #f5f7fa 100%);
+            --text-color: #333;
+            --card-bg: rgba(255, 255, 255, 0.8);
+            --input-bg: #f5f5dc;
+            --input-text: #333;
+            --table-bg: #f5f5dc;
+            --chart-bg: #f5f5dc;
+        }
+
+        body {
+            font-family: 'Microsoft JhengHei', sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            color: var(--text-color);
+            transition: all 0.3s ease;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: var(--card-bg);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            position: relative;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: var(--text-color);
+        }
+
+        .nav-tabs {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        .nav-tab {
+            padding: 15px 30px;
+            margin: 0 5px;
+            background: transparent;
+            border: none;
+            color: white;
+            cursor: pointer;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+            font-size: 1.1rem;
+        }
+
+        .nav-tab.active {
+            background: linear-gradient(45deg, #4facfe, #00f2fe);
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.4);
+        }
+
+        .nav-tab:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .tab-content {
+            display: none;
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #a8d8ff;
+        }
+
+        #details .form-group label {
+            color: #333;
+        }
+
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: var(--input-bg);
+            color: var(--input-text);
+            font-size: 1rem;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            margin: 5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #4facfe, #00f2fe);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        #details .btn-secondary {
+            color: #333;
+        }
+
+        .btn-danger {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a52);
+            color: white;
+        }
+
+        .records-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: var(--table-bg);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .records-table th, .records-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+            color: #333;
+        }
+
+        .records-table tbody tr:nth-child(even) {
+            background-color: #888;
+        }
+
+        .records-table tbody tr:nth-child(even) td {
+            color: white;
+        }
+
+        .records-table tbody tr:nth-child(even) .income {
+            color: #90EE90;
+        }
+
+        .records-table tbody tr:nth-child(even) .expense {
+            color: #FFB6C1;
+        }
+
+        .records-table th {
+            background: linear-gradient(45deg, #4facfe, #00f2fe);
+            color: white;
+        }
+
+        .income {
+            color: #28a745;
+            font-weight: bold;
+        }
+
+        .expense {
+            color: #dc3545;
+            font-weight: bold;
+        }
+
+        .chart-container {
+            background: var(--chart-bg);
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .category-manager {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .category-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            margin: 5px 0;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 5px;
+            color: white;
+        }
+
+        #categoryList {
+            max-height: 250px;
+            overflow-y: auto;
+            border-radius: 5px;
+        }
+
+        #categoryList::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #categoryList::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+
+        #categoryList::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+        }
+
+        #categoryList::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            z-index: 1000;
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .notification.show {
+            transform: translateX(0);
+        }
+
+        .notification.success {
+            background: linear-gradient(45deg, #28a745, #20c997);
+        }
+
+        .notification.error {
+            background: linear-gradient(45deg, #dc3545, #fd7e14);
+        }
+
+        @media (max-width: 768px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .nav-tabs {
+                flex-direction: column;
+            }
+            
+            .nav-tab {
+                margin: 5px 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <button id="themeToggle" class="btn btn-secondary" style="position: absolute; top: 20px; right: 20px;">🌙 深色</button>
+            <h1>💰 益記帳</h1>
+            <p>智能個人財務管理系統</p>
+        </div>
+
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="showTab('record')">📝 記帳頁</button>
+            <button class="nav-tab" onclick="showTab('details')">📊 明細頁</button>
+            <button class="nav-tab" onclick="showTab('stats')">📈 統計頁</button>
+        </div>
+
+        <!-- 記帳頁 -->
+        <div id="record" class="tab-content active">
+            <h2>💰 新增記帳記錄</h2>
+            <form id="recordForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="amount">金額</label>
+                        <input type="number" id="amount" required min="0" step="0.01" placeholder="請輸入金額">
+                    </div>
+                    <div class="form-group">
+                        <label for="type">類型</label>
+                        <select id="type" required>
+                            <option value="">請選擇類型</option>
+                            <option value="income">收入</option>
+                            <option value="expense">支出</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="category">分類</label>
+                        <select id="category" required>
+                            <option value="">請選擇分類</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="date">日期</label>
+                        <input type="date" id="date" required>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="note">備註</label>
+                    <textarea id="note" placeholder="請輸入備註（選填）"></textarea>
+                </div>
+                
+                <button type="submit" class="btn btn-primary">💾 儲存記錄</button>
+            </form>
+
+            <!-- 分類管理 -->
+            <div class="category-manager">
+                <h3>🏷️ 分類管理</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <input type="text" id="newCategory" placeholder="新增分類名稱">
+                    </div>
+                    <div class="form-group">
+                        <button type="button" class="btn btn-secondary" onclick="addCategory()">➕ 新增分類</button>
+                    </div>
+                </div>
+                <div id="categoryList"></div>
+            </div>
+        </div>
+
+        <!-- 明細頁 -->
+        <div id="details" class="tab-content">
+            <h2>📊 記帳明細</h2>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="startDate">開始日期</label>
+                    <input type="date" id="startDate">
+                </div>
+                <div class="form-group">
+                    <label for="endDate">結束日期</label>
+                    <input type="date" id="endDate">
+                </div>
+            </div>
+            <div style="text-align: center; margin: 20px 0;">
+                <button class="btn btn-primary" onclick="filterRecords()">🔍 查詢</button>
+                <button class="btn btn-secondary" onclick="exportTXT()">📄 匯出TXT</button>
+                <button class="btn btn-secondary" onclick="exportCSV()">📊 匯出CSV</button>
+            </div>
+            
+            <!-- 分頁控制 -->
+            <div id="paginationControls" style="text-align: center; margin: 20px 0; display: none;">
+                <button class="btn btn-secondary" onclick="changePage(-1)" id="prevBtn">⬅️ 上一頁</button>
+                <span id="pageInfo" style="margin: 0 20px; color: var(--text-color); font-weight: bold;"></span>
+                <button class="btn btn-secondary" onclick="changePage(1)" id="nextBtn">下一頁 ➡️</button>
+            </div>
+            
+            <div id="recordsContainer">
+                <table class="records-table" id="recordsTable">
+                    <thead>
+                        <tr>
+                            <th>日期</th>
+                            <th>類型</th>
+                            <th>分類</th>
+                            <th>金額</th>
+                            <th>備註</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recordsBody">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 統計頁 -->
+        <div id="stats" class="tab-content">
+            <h2>📈 統計分析</h2>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="statsStartDate">開始日期</label>
+                    <input type="date" id="statsStartDate">
+                </div>
+                <div class="form-group">
+                    <label for="statsEndDate">結束日期</label>
+                    <input type="date" id="statsEndDate">
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="statsType">統計類型</label>
+                <select id="statsType">
+                    <option value="category">依分類統計</option>
+                    <option value="monthly">依月份統計</option>
+                    <option value="daily">依日期統計</option>
+                </select>
+            </div>
+            <div style="text-align: center; margin: 20px 0;">
+                <button class="btn btn-primary" onclick="generateStats()">📊 生成統計</button>
+            </div>
+            
+            <div class="stats-grid">
+                <div class="chart-container">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                        <h3 style="color: #333;">圓餅圖</h3>
+                        <div>
+                            <button class="btn btn-secondary" onclick="downloadChart('pieChart', 'jpg', '圓餅圖')">📥 JPG</button>
+                            <button class="btn btn-secondary" onclick="downloadChart('pieChart', 'svg', '圓餅圖')">📥 SVG</button>
+                        </div>
+                    </div>
+                    <div style="position: relative; height: 400px;">
+                        <canvas id="pieChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                        <h3 style="color: #333;">柱狀圖</h3>
+                        <div>
+                            <button class="btn btn-secondary" onclick="downloadChart('barChart', 'jpg', '柱狀圖')">📥 JPG</button>
+                            <button class="btn btn-secondary" onclick="downloadChart('barChart', 'svg', '柱狀圖')">📥 SVG</button>
+                        </div>
+                    </div>
+                    <div style="position: relative; height: 400px;">
+                        <canvas id="barChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 簡化的資料讀取和儲存函數
+        function getData(key, defaultValue) {
+            try {
+                const data = localStorage.getItem(key);
+                if (!data) return defaultValue;
+                return JSON.parse(data);
+            } catch (e) {
+                console.log('資料讀取錯誤:', e);
+                return defaultValue;
+            }
+        }
+
+        // 簡化的資料儲存
+        function setData(key, data) {
+            try {
+                const jsonString = JSON.stringify(data);
+                localStorage.setItem(key, jsonString);
+                console.log(`資料已儲存: ${key}`, data);
+                return true;
+            } catch (e) {
+                console.error('資料儲存失敗:', e);
+                // 檢查是否是儲存空間不足
+                if (e.name === 'QuotaExceededError') {
+                    showNotification('❌ 儲存空間不足，請清理瀏覽器資料！', 'error');
+                }
+                return false;
+            }
+        }
+
+        // 資料儲存
+        let records = getData('records', []);
+        let categories = getData('categories', [
+            '餐飲', '交通費', '文具', '講師費', '娛樂', '購物', '醫療', '其他', '房租', '水電費', '通訊費', '保險費', '投資理財', '服飾', '美容', '旅遊', '學習', '禮品', '維修', '稅務'
+        ]);
+
+        // 分頁相關變數
+        let currentPage = 1;
+        let recordsPerPage = 5;
+        let currentFilteredRecords = [];
+
+        // 主題切換功能
+        function toggleTheme() {
+            const body = document.body;
+            const themeToggle = document.getElementById('themeToggle');
+            
+            if (body.getAttribute('data-theme') === 'light') {
+                body.removeAttribute('data-theme');
+                themeToggle.textContent = '🌙 深色';
+                localStorage.setItem('theme', 'dark');
+            } else {
+                body.setAttribute('data-theme', 'light');
+                themeToggle.textContent = '☀️ 淺色';
+                localStorage.setItem('theme', 'light');
+            }
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('開始初始化應用程式...');
+            
+            // 載入主題設定
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'light') {
+                document.body.setAttribute('data-theme', 'light');
+                document.getElementById('themeToggle').textContent = '☀️ 淺色';
+            }
+            
+            // 綁定主題切換事件
+            document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+            
+            // 重新載入資料以確保最新狀態
+            records = getData('records', []);
+            categories = getData('categories', [
+                '餐飲', '交通費', '文具', '講師費', '娛樂', '購物', '醫療', '其他', 
+                '房租', '水電費', '通訊費', '保險費', '投資理財', '服飾', '美容', 
+                '旅遊', '學習', '禮品', '維修', '稅務'
+            ]);
+            
+            console.log(`載入了 ${records.length} 筆記錄和 ${categories.length} 個分類`);
+            
+            document.getElementById('date').valueAsDate = new Date();
+            updateCategoryOptions();
+            updateCategoryList();
+            displayRecords();
+            
+            // 設定預設日期範圍（本月）
+            const now = new Date();
+            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+            const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+            
+            document.getElementById('startDate').valueAsDate = firstDay;
+            document.getElementById('endDate').valueAsDate = lastDay;
+            document.getElementById('statsStartDate').valueAsDate = firstDay;
+            document.getElementById('statsEndDate').valueAsDate = lastDay;
+            
+            console.log('應用程式初始化完成！');
+        });
+
+        // 頁面切換
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // 記帳表單提交
+        document.getElementById('recordForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const record = {
+                id: Date.now(),
+                amount: parseFloat(document.getElementById('amount').value),
+                type: document.getElementById('type').value,
+                category: document.getElementById('category').value,
+                date: document.getElementById('date').value,
+                note: document.getElementById('note').value
+            };
+            
+            records.push(record);
+            const saveSuccess = setData('records', records);
+            
+            if (saveSuccess) {
+                // 清空表單
+                this.reset();
+                document.getElementById('date').valueAsDate = new Date();
+                
+                showNotification('💾 記錄已成功儲存！', 'success');
+                displayRecords();
+            } else {
+                showNotification('❌ 儲存失敗，請重試！', 'error');
+            }
+        });
+
+        // 更新分類選項
+        function updateCategoryOptions() {
+            const categorySelect = document.getElementById('category');
+            categorySelect.innerHTML = '<option value="">請選擇分類</option>';
+            
+            categories.forEach(category => {
+                const option = document.createElement('option');
+                option.value = category;
+                option.textContent = category;
+                categorySelect.appendChild(option);
+            });
+        }
+
+        // 新增分類
+        function addCategory() {
+            const newCategory = document.getElementById('newCategory').value.trim();
+            if (newCategory && !categories.includes(newCategory)) {
+                categories.push(newCategory);
+                const saveSuccess = setData('categories', categories);
+                
+                if (saveSuccess) {
+                    updateCategoryOptions();
+                    updateCategoryList();
+                    document.getElementById('newCategory').value = '';
+                    showNotification('✅ 分類已成功新增！', 'success');
+                } else {
+                    // 如果儲存失敗，移除剛加入的分類
+                    categories.pop();
+                    showNotification('❌ 分類儲存失敗，請重試！', 'error');
+                }
+            } else if (!newCategory) {
+                showNotification('❌ 請輸入分類名稱！', 'error');
+            } else {
+                showNotification('❌ 分類名稱已存在！', 'error');
+            }
+        }
+
+        // 刪除分類
+        function deleteCategory(category) {
+            if (confirm(`確定要刪除分類「${category}」嗎？`)) {
+                const originalCategories = [...categories];
+                categories = categories.filter(cat => cat !== category);
+                const saveSuccess = setData('categories', categories);
+                
+                if (saveSuccess) {
+                    updateCategoryOptions();
+                    updateCategoryList();
+                    showNotification('🗑️ 分類已成功刪除！', 'success');
+                } else {
+                    // 如果儲存失敗，恢復原始分類
+                    categories = originalCategories;
+                    showNotification('❌ 分類刪除失敗，請重試！', 'error');
+                }
+            }
+        }
+
+        // 更新分類列表
+        function updateCategoryList() {
+            const categoryList = document.getElementById('categoryList');
+            categoryList.innerHTML = '';
+            
+            categories.forEach(category => {
+                const categoryItem = document.createElement('div');
+                categoryItem.className = 'category-item';
+                categoryItem.innerHTML = `
+                    <span>${category}</span>
+                    <button class="btn btn-danger" onclick="deleteCategory('${category}')">🗑️ 刪除</button>
+                `;
+                categoryList.appendChild(categoryItem);
+            });
+        }
+
+        // 顯示記錄
+        function displayRecords(filteredRecords = records) {
+            currentFilteredRecords = filteredRecords.sort((a, b) => new Date(b.date) - new Date(a.date));
+            currentPage = 1; // 重置到第一頁
+            updateRecordsDisplay();
+        }
+
+        // 更新記錄顯示（分頁）
+        function updateRecordsDisplay() {
+            const tbody = document.getElementById('recordsBody');
+            tbody.innerHTML = '';
+            
+            const totalRecords = currentFilteredRecords.length;
+            const totalPages = Math.ceil(totalRecords / recordsPerPage);
+            
+            // 計算當前頁面要顯示的記錄
+            const startIndex = (currentPage - 1) * recordsPerPage;
+            const endIndex = Math.min(startIndex + recordsPerPage, totalRecords);
+            const recordsToShow = currentFilteredRecords.slice(startIndex, endIndex);
+            
+            // 顯示記錄
+            recordsToShow.forEach(record => {
+                const row = document.createElement('tr');
+                const amountClass = record.type === 'income' ? 'income' : 'expense';
+                const amountPrefix = record.type === 'income' ? '+' : '-';
+                
+                row.innerHTML = `
+                    <td>${record.date}</td>
+                    <td>${record.type === 'income' ? '收入' : '支出'}</td>
+                    <td>${record.category}</td>
+                    <td class="${amountClass}">${amountPrefix}$${record.amount.toLocaleString()}</td>
+                    <td>${record.note || '-'}</td>
+                    <td>
+                        <button class="btn btn-danger" onclick="deleteRecord(${record.id})">🗑️</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+            
+            // 更新分頁控制
+            updatePaginationControls(totalPages, totalRecords);
+        }
+
+        // 更新分頁控制
+        function updatePaginationControls(totalPages, totalRecords) {
+            const paginationControls = document.getElementById('paginationControls');
+            const pageInfo = document.getElementById('pageInfo');
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            
+            if (totalPages <= 1) {
+                paginationControls.style.display = 'none';
+                return;
+            }
+            
+            paginationControls.style.display = 'block';
+            
+            // 更新頁面資訊
+            const startRecord = (currentPage - 1) * recordsPerPage + 1;
+            const endRecord = Math.min(currentPage * recordsPerPage, totalRecords);
+            pageInfo.textContent = `第 ${currentPage} 頁，共 ${totalPages} 頁 (顯示 ${startRecord}-${endRecord} 筆，共 ${totalRecords} 筆)`;
+            
+            // 更新按鈕狀態
+            prevBtn.disabled = currentPage === 1;
+            nextBtn.disabled = currentPage === totalPages;
+            
+            if (currentPage === 1) {
+                prevBtn.style.opacity = '0.5';
+                prevBtn.style.cursor = 'not-allowed';
+            } else {
+                prevBtn.style.opacity = '1';
+                prevBtn.style.cursor = 'pointer';
+            }
+            
+            if (currentPage === totalPages) {
+                nextBtn.style.opacity = '0.5';
+                nextBtn.style.cursor = 'not-allowed';
+            } else {
+                nextBtn.style.opacity = '1';
+                nextBtn.style.cursor = 'pointer';
+            }
+        }
+
+        // 切換頁面
+        function changePage(direction) {
+            const totalPages = Math.ceil(currentFilteredRecords.length / recordsPerPage);
+            
+            if (direction === -1 && currentPage > 1) {
+                currentPage--;
+                updateRecordsDisplay();
+            } else if (direction === 1 && currentPage < totalPages) {
+                currentPage++;
+                updateRecordsDisplay();
+            }
+        }
+
+        // 刪除記錄
+        function deleteRecord(id) {
+            if (confirm('確定要刪除這筆記錄嗎？')) {
+                const originalRecords = [...records];
+                records = records.filter(record => record.id !== id);
+                const saveSuccess = setData('records', records);
+                
+                if (saveSuccess) {
+                    // 重新篩選並顯示記錄，保持當前的篩選條件
+                    filterRecords();
+                    showNotification('🗑️ 記錄已成功刪除！', 'success');
+                } else {
+                    // 如果儲存失敗，恢復原始記錄
+                    records = originalRecords;
+                    showNotification('❌ 記錄刪除失敗，請重試！', 'error');
+                }
+            }
+        }
+
+        // 篩選記錄
+        function filterRecords() {
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            
+            let filtered = records;
+            
+            if (startDate) {
+                filtered = filtered.filter(record => record.date >= startDate);
+            }
+            if (endDate) {
+                filtered = filtered.filter(record => record.date <= endDate);
+            }
+            
+            displayRecords(filtered);
+        }
+
+        // 匯出TXT
+        function exportTXT() {
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            
+            let filtered = records;
+            if (startDate) filtered = filtered.filter(record => record.date >= startDate);
+            if (endDate) filtered = filtered.filter(record => record.date <= endDate);
+            
+            let content = '記帳士 - 記帳明細\n';
+            content += '==================\n\n';
+            
+            filtered.sort((a, b) => new Date(b.date) - new Date(a.date)).forEach(record => {
+                const type = record.type === 'income' ? '收入' : '支出';
+                const amount = record.type === 'income' ? `+$${record.amount}` : `-$${record.amount}`;
+                content += `日期: ${record.date}\n`;
+                content += `類型: ${type}\n`;
+                content += `分類: ${record.category}\n`;
+                content += `金額: ${amount}\n`;
+                content += `備註: ${record.note || '無'}\n`;
+                content += '-------------------\n';
+            });
+            
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `記帳明細_${new Date().toISOString().split('T')[0]}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // 匯出CSV
+        function exportCSV() {
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            
+            let filtered = records;
+            if (startDate) filtered = filtered.filter(record => record.date >= startDate);
+            if (endDate) filtered = filtered.filter(record => record.date <= endDate);
+            
+            let csv = '日期,類型,分類,金額,備註\n';
+            
+            filtered.sort((a, b) => new Date(b.date) - new Date(a.date)).forEach(record => {
+                const type = record.type === 'income' ? '收入' : '支出';
+                const amount = record.type === 'income' ? record.amount : -record.amount;
+                csv += `${record.date},${type},${record.category},${amount},"${record.note || ''}"\n`;
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `記帳明細_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // 通知系統
+        function showNotification(message, type = 'success') {
+            // 移除現有通知
+            const existingNotification = document.querySelector('.notification');
+            if (existingNotification) {
+                existingNotification.remove();
+            }
+            
+            // 創建新通知
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            // 顯示動畫
+            setTimeout(() => {
+                notification.classList.add('show');
+            }, 100);
+            
+            // 自動隱藏
+            setTimeout(() => {
+                notification.classList.remove('show');
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        notification.remove();
+                    }
+                }, 300);
+            }, 3000);
+        }
+
+        // 生成統計圖表
+        let pieChart, barChart;
+
+        function generateStats() {
+            const startDate = document.getElementById('statsStartDate').value;
+            const endDate = document.getElementById('statsEndDate').value;
+            const statsType = document.getElementById('statsType').value;
+            
+            let filtered = records;
+            if (startDate) filtered = filtered.filter(record => record.date >= startDate);
+            if (endDate) filtered = filtered.filter(record => record.date <= endDate);
+            
+            // 檢查是否有資料
+            if (filtered.length === 0) {
+                showNotification('❌ 所選日期範圍內沒有記錄！', 'error');
+                return;
+            }
+            
+            let data = {};
+            let labels = [];
+            let values = [];
+            
+            if (statsType === 'category') {
+                // 依分類統計
+                filtered.forEach(record => {
+                    if (!data[record.category]) {
+                        data[record.category] = { income: 0, expense: 0 };
+                    }
+                    if (record.type === 'income') {
+                        data[record.category].income += record.amount;
+                    } else {
+                        data[record.category].expense += record.amount;
+                    }
+                });
+                
+                // 過濾掉金額為0的分類
+                Object.keys(data).forEach(category => {
+                    if (data[category].expense > 0) {
+                        labels.push(category);
+                        values.push(data[category].expense);
+                    }
+                });
+                
+            } else if (statsType === 'monthly') {
+                // 依月份統計
+                filtered.forEach(record => {
+                    const month = record.date.substring(0, 7); // YYYY-MM
+                    if (!data[month]) {
+                        data[month] = { income: 0, expense: 0 };
+                    }
+                    if (record.type === 'income') {
+                        data[month].income += record.amount;
+                    } else {
+                        data[month].expense += record.amount;
+                    }
+                });
+                
+                Object.keys(data).sort().forEach(month => {
+                    if (data[month].expense > 0) {
+                        labels.push(month);
+                        values.push(data[month].expense);
+                    }
+                });
+                
+            } else if (statsType === 'daily') {
+                // 依日期統計
+                filtered.forEach(record => {
+                    if (!data[record.date]) {
+                        data[record.date] = { income: 0, expense: 0 };
+                    }
+                    if (record.type === 'income') {
+                        data[record.date].income += record.amount;
+                    } else {
+                        data[record.date].expense += record.amount;
+                    }
+                });
+                
+                Object.keys(data).sort().forEach(date => {
+                    if (data[date].expense > 0) {
+                        labels.push(date);
+                        values.push(data[date].expense);
+                    }
+                });
+            }
+            
+            // 檢查是否有支出資料
+            if (labels.length === 0 || values.every(v => v === 0)) {
+                showNotification('❌ 所選範圍內沒有支出記錄！', 'error');
+                return;
+            }
+            
+            // 銷毀舊圖表
+            if (pieChart) {
+                pieChart.destroy();
+                pieChart = null;
+            }
+            if (barChart) {
+                barChart.destroy();
+                barChart = null;
+            }
+            
+            // 生成更多顏色
+            const colors = [
+                '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0',
+                '#9966FF', '#FF9F40', '#FF6B6B', '#4ECDC4',
+                '#45B7D1', '#96CEB4', '#FFEAA7', '#DDA0DD',
+                '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E9'
+            ];
+            
+            // 確保有足夠的顏色
+            const backgroundColors = labels.map((_, index) => colors[index % colors.length]);
+            
+            // 創建圓餅圖
+            const pieCtx = document.getElementById('pieChart').getContext('2d');
+            pieChart = new Chart(pieCtx, {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: backgroundColors,
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                usePointStyle: true,
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.parsed;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = ((value / total) * 100).toFixed(1);
+                                    return `${label}: $${value.toLocaleString()} (${percentage}%)`;
+                                }
+                            }
+                        },
+                        datalabels: {
+                            color: '#fff',
+                            font: {
+                                weight: 'bold',
+                                size: 14
+                            },
+                            formatter: function(value, context) {
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = ((value / total) * 100).toFixed(1);
+                                return percentage + '%';
+                            }
+                        }
+                    }
+                },
+                plugins: [{
+                    afterDatasetsDraw: function(chart) {
+                        const ctx = chart.ctx;
+                        chart.data.datasets.forEach((dataset, i) => {
+                            const meta = chart.getDatasetMeta(i);
+                            if (!meta.hidden) {
+                                meta.data.forEach((element, index) => {
+                                    const total = dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = ((dataset.data[index] / total) * 100).toFixed(1);
+                                    
+                                    // 計算標籤位置
+                                    const position = element.tooltipPosition();
+                                    
+                                    // 設定文字樣式
+                                    ctx.fillStyle = '#fff';
+                                    ctx.font = 'bold 14px Microsoft JhengHei';
+                                    ctx.textAlign = 'center';
+                                    ctx.textBaseline = 'middle';
+                                    
+                                    // 繪製百分比
+                                    ctx.fillText(percentage + '%', position.x, position.y);
+                                });
+                            }
+                        });
+                    }
+                }]
+            });
+            
+            // 創建柱狀圖
+            const barCtx = document.getElementById('barChart').getContext('2d');
+            barChart = new Chart(barCtx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '支出金額',
+                        data: values,
+                        backgroundColor: 'rgba(54, 162, 235, 0.8)',
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `支出金額: $${context.parsed.y.toLocaleString()}`;
+                                }
+                            }
+                        }
+                    }
+                },
+                plugins: [{
+                    afterDatasetsDraw: function(chart) {
+                        const ctx = chart.ctx;
+                        chart.data.datasets.forEach((dataset, i) => {
+                            const meta = chart.getDatasetMeta(i);
+                            if (!meta.hidden) {
+                                meta.data.forEach((element, index) => {
+                                    const value = dataset.data[index];
+                                    
+                                    // 計算標籤位置
+                                    const x = element.x;
+                                    const y = element.y - 5; // 稍微往上偏移
+                                    
+                                    // 設定文字樣式
+                                    ctx.fillStyle = '#333';
+                                    ctx.font = 'bold 12px Microsoft JhengHei';
+                                    ctx.textAlign = 'center';
+                                    ctx.textBaseline = 'bottom';
+                                    
+                                    // 繪製數值
+                                    ctx.fillText('$' + value.toLocaleString(), x, y);
+                                });
+                            }
+                        });
+                    }
+                }]
+            });
+            
+            showNotification('📊 統計圖表已生成！', 'success');
+        }
+
+        // 圖表下載功能
+        function downloadChart(chartId, format, chartName) {
+            const chart = chartId === 'pieChart' ? pieChart : barChart;
+            
+            if (!chart) {
+                showNotification('❌ 請先生成統計圖表！', 'error');
+                return;
+            }
+            
+            const canvas = document.getElementById(chartId);
+            const timestamp = new Date().toISOString().split('T')[0];
+            
+            if (format === 'jpg') {
+                // 下載 JPG 格式
+                const link = document.createElement('a');
+                link.download = `${chartName}_${timestamp}.jpg`;
+                
+                // 創建白色背景的 canvas
+                const tempCanvas = document.createElement('canvas');
+                const tempCtx = tempCanvas.getContext('2d');
+                tempCanvas.width = canvas.width;
+                tempCanvas.height = canvas.height;
+                
+                // 填充白色背景
+                tempCtx.fillStyle = 'white';
+                tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+                
+                // 繪製原始圖表
+                tempCtx.drawImage(canvas, 0, 0);
+                
+                link.href = tempCanvas.toDataURL('image/jpeg', 0.9);
+                link.click();
+                
+                showNotification(`📥 ${chartName} JPG 已下載！`, 'success');
+                
+            } else if (format === 'svg') {
+                // 下載 SVG 格式
+                try {
+                    const svgString = generateSVGFromChart(chart, chartName);
+                    const blob = new Blob([svgString], { type: 'image/svg+xml' });
+                    const url = URL.createObjectURL(blob);
+                    
+                    const link = document.createElement('a');
+                    link.download = `${chartName}_${timestamp}.svg`;
+                    link.href = url;
+                    link.click();
+                    
+                    URL.revokeObjectURL(url);
+                    showNotification(`📥 ${chartName} SVG 已下載！`, 'success');
+                } catch (error) {
+                    console.error('SVG 生成錯誤:', error);
+                    showNotification('❌ SVG 下載失敗，請重試！', 'error');
+                }
+            }
+        }
+
+        // 生成 SVG 字符串
+        function generateSVGFromChart(chart, chartName) {
+            const canvas = chart.canvas;
+            const width = canvas.width;
+            const height = canvas.height;
+            
+            let svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`;
+            svgString += `<rect width="100%" height="100%" fill="white"/>`;
+            
+            // 將 canvas 轉換為 base64 圖片並嵌入 SVG
+            const dataURL = canvas.toDataURL('image/png');
+            svgString += `<image href="${dataURL}" width="${width}" height="${height}"/>`;
+            
+            // 添加標題
+            svgString += `<text x="${width/2}" y="30" text-anchor="middle" font-family="Microsoft JhengHei, sans-serif" font-size="20" font-weight="bold" fill="#333">${chartName}</text>`;
+            
+            svgString += '</svg>';
+            return svgString;
+        }
+    </script>
+</body>
+</html>
